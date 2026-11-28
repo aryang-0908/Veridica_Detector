@@ -29,12 +29,12 @@ limiter = Limiter(
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Initialize database tables and pre-warm SMAUG if local weights exist."""
+    """Initialize database tables and pre-warm (or auto-download in cloud) SMAUG."""
     await init_db()
     from services.image_detector import smaug_service
 
     ready, _ = smaug_service.check_local_weights()
-    if ready:
+    if ready or settings.auto_download_smaug:
         asyncio.create_task(asyncio.to_thread(smaug_service._ensure_loaded))
     yield
 

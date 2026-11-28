@@ -96,13 +96,27 @@ class SmaugImageDetectorService:
         if self._detector is not None:
             return
 
-        ready, msg = self.check_local_weights()
-        if not ready or self._local_repo_path is None:
-            raise ModelNotDownloadedError(msg)
-
         import torch
 
         settings = get_settings()
+        ready, msg = self.check_local_weights()
+        if (not ready or self._local_repo_path is None) and settings.auto_download_smaug:
+            from huggingface_hub import snapshot_download
+
+            cache_dir = Path(settings.model_cache_dir)
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            logger.info("AUTO_DOWNLOAD_SMAUG=true: downloading %s...", settings.smaug_model_id)
+            repo_path = snapshot_download(
+                repo_id=settings.smaug_model_id,
+                cache_dir=str(cache_dir),
+                token=settings.hf_token or None,
+            )
+            self._local_repo_path = Path(repo_path)
+            ready = True
+
+        if not ready or self._local_repo_path is None:
+            raise ModelNotDownloadedError(msg)
+
         if settings.smaug_device == "auto":
             if torch.cuda.is_available():
                 self._device = "cuda"

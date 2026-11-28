@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     smaug_model_id: str = "abacusai/Smaug-AI-Image-Detector"
     model_cache_dir: str = str(BASE_DIR / "models" / "cache")
     smaug_device: str = "auto"
+    auto_download_smaug: bool = False
     hf_token: str = ""
 
     # News Verification (LLM + Search)
