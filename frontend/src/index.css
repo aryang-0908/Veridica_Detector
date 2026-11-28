@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Orbitron", "Space Grotesk", sans-serif;
+  --font-heading: "Space Grotesk", "Sora", sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-sora: "Sora", sans-serif;
+}
+
+@layer base {
+  :root {
+    --bg-primary: #050814;
+    --bg-secondary: #0a1024;
+    --accent-cyan: #22d3ee;
+    --accent-blue: #3b82f6;
+    --accent-violet: #8b5cf6;
+  }
+
+  html.light {
+    --bg-primary: #f4f7fb;
+    --bg-secondary: #ffffff;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-primary);
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+.font-sora {
+  font-family: var(--font-sora);
+}
+
+/* Forensic glassmorphism card */
+.glass-card {
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.72), rgba(7, 11, 26, 0.85));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(56, 189, 248, 0.16);
+  box-shadow:
+    0 20px 50px -15px rgba(2, 6, 23, 0.75),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+html.light .glass-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.88), rgba(241, 245, 249, 0.92));
+  border: 1px solid rgba(59, 130, 246, 0.18);
+  box-shadow: 0 20px 45px -18px rgba(15, 23, 42, 0.12);
+}
+
+.glass-panel {
+  background: rgba(10, 16, 36, 0.65);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+html.light .glass-panel {
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+/* Subtle cyber grid background */
+.cyber-grid {
+  background-image:
+    linear-gradient(to right, rgba(34, 211, 238, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(59, 130, 246, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Scanning beam animation */
+@keyframes scanline {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(400%);
+  }
+}
+
+.animate-scanline {
+  animation: scanline 2.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-scanline {
+    animation: none;
+  }
+}
