@@ -62,3 +62,13 @@ app.include_router(health.router)
 app.include_router(image.router)
 app.include_router(news.router)
 app.include_router(report.router)
+
+
+@app.get("/")
+async def root_status():
+    """Root health endpoint required for Hugging Face Docker Space readiness."""
+    return {
+        "service": "VERIDICA API",
+        "status": "ok",
+        "health_endpoint": "/api/health",
+    }
