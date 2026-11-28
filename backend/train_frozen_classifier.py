@@ -49,15 +49,13 @@ def extract_features_for_pil(service: SmaugImageDetectorService, img: Image.Imag
         tmp_path = Path(tmp.name)
     try:
         rgb.save(tmp_path, format="PNG")
-        ela_score = service._compute_ela_anomaly(rgb)
-        patches = service._extract_local_patches(rgb)
+        ela_score, patches = service._compute_ela_and_hot_patches(rgb, max_patches=2)
+        batch = [rgb] + patches
+        scores = service._detector(batch, crops=1, batch_size=len(batch))
+        global_prob = max(0.0, min(1.0, float(scores[0]))) * 100.0
 
-        global_raw = float(service._detector(str(tmp_path), crops=3))
-        global_prob = max(0.0, min(1.0, global_raw)) * 100.0
-
-        if patches:
-            patch_scores = service._detector(patches, crops=1, batch_size=8)
-            patch_probs = [max(0.0, min(1.0, float(s))) * 100.0 for s in patch_scores]
+        if len(scores) > 1:
+            patch_probs = [max(0.0, min(1.0, float(s))) * 100.0 for s in scores[1:]]
             peak_prob = max(patch_probs)
             mean_prob = float(np.mean(patch_probs))
         else:

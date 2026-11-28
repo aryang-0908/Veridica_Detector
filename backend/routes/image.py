@@ -1,5 +1,6 @@
 """Image authenticity detection endpoint."""
 
+import asyncio
 import logging
 import tempfile
 import uuid
@@ -57,7 +58,7 @@ async def analyze_image_endpoint(
 
     try:
         tmp_path.write_bytes(raw_bytes)
-        output = smaug_service.analyze(tmp_path, raw_bytes)
+        output = await asyncio.to_thread(smaug_service.analyze, tmp_path, raw_bytes)
     except InvalidImageError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ModelNotDownloadedError as exc:

@@ -1,5 +1,6 @@
 """FastAPI application entrypoint for VERIDICA."""
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -28,8 +29,13 @@ limiter = Limiter(
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Initialize database tables on startup."""
+    """Initialize database tables and pre-warm SMAUG if local weights exist."""
     await init_db()
+    from services.image_detector import smaug_service
+
+    ready, _ = smaug_service.check_local_weights()
+    if ready:
+        asyncio.create_task(asyncio.to_thread(smaug_service._ensure_loaded))
     yield
 
 

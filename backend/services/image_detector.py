@@ -153,68 +153,76 @@ class SmaugImageDetectorService:
         return width, height, fmt, color_mode, sha256_prefix
 
     @staticmethod
-    def _extract_local_patches(img: Image.Image) -> List[Image.Image]:
-        """Extract overlapping 2x2 spatial quadrant patches (with 15% overlap) to catch localized edits."""
-        rgb = ImageOps.exif_transpose(img).convert("RGB")
-        w, h = rgb.size
-        if w < 128 or h < 128:
-            return []
+    def _compute_ela_and_hot_patches(
+        img: Image.Image, max_patches: int = 2
+    ) -> tuple[float, List[Image.Image]]:
+        """Compute 4x4 spatial ELA anomaly score and return the top suspicious local crops.
 
-        patch_w = max(128, int(w * 0.58))
-        patch_h = max(128, int(h * 0.58))
-        x_offsets = [0, max(0, w - patch_w)]
-        y_offsets = [0, max(0, h - patch_h)]
-
-        patches: List[Image.Image] = []
-        for y in y_offsets:
-            for x in x_offsets:
-                patches.append(rgb.crop((x, y, x + patch_w, y + patch_h)))
-        # Add center zoom-in patch (50% center crop) for subtle facial/object edits
-        cx0, cy0 = w // 4, h // 4
-        patches.append(rgb.crop((cx0, cy0, cx0 + w // 2, cy0 + h // 2)))
-        return patches
-
-    @staticmethod
-    def _compute_ela_anomaly(img: Image.Image) -> float:
-        """Compute spatial Error Level Analysis (ELA) inconsistency score in [0, 100].
-
-        Measures how much the maximum 4x4 block compression residual deviates from the
-        median block residual—helping detect localized splicing, inpainting, or retouching.
+        ELA takes <30ms on CPU and pinpoints regions with compression inconsistencies
+        so SMAUG only needs to inspect the most suspicious regions on CPU.
         """
         rgb = ImageOps.exif_transpose(img).convert("RGB")
-        # Resize very large images for fast, consistent ELA block statistics
+        orig_w, orig_h = rgb.size
+
+        # Compute ELA on a bounded copy for speed
+        ela_img = rgb.copy()
         max_dim = 1024
-        if max(rgb.size) > max_dim:
-            rgb.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+        if max(ela_img.size) > max_dim:
+            ela_img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
 
         buf = io.BytesIO()
-        rgb.save(buf, format="JPEG", quality=90)
+        ela_img.save(buf, format="JPEG", quality=90)
         buf.seek(0)
         with Image.open(buf) as resaved:
-            diff = ImageChops.difference(rgb, resaved.convert("RGB"))
+            diff = ImageChops.difference(ela_img, resaved.convert("RGB"))
 
         arr = np.asarray(diff, dtype=np.float32)
         gray = arr.mean(axis=2)
         h, w = gray.shape
         if h < 32 or w < 32:
-            return 0.0
+            return 0.0, []
 
-        # Split into 4x4 spatial grid and compute mean residual per block
-        block_means: List[float] = []
+        block_means: List[tuple[float, int, int]] = []
         bh, bw = h // 4, w // 4
         for r in range(4):
             for c in range(4):
                 block = gray[r * bh : (r + 1) * bh, c * bw : (c + 1) * bw]
-                block_means.append(float(block.mean()))
+                block_means.append((float(block.mean()), r, c))
 
-        median_val = float(np.median(block_means))
-        max_val = float(np.max(block_means))
-        std_val = float(np.std(block_means))
+        scores_only = [b[0] for b in block_means]
+        median_val = float(np.median(scores_only))
+        max_val = float(np.max(scores_only))
+        std_val = float(np.std(scores_only))
 
-        # Ratio of outlier block residual to background median + spread
         ratio = (max_val - median_val) / (median_val + 1.5)
         raw_anomaly = (ratio * 18.0) + (std_val * 2.5)
-        return round(max(0.0, min(100.0, raw_anomaly)), 2)
+        ela_score = round(max(0.0, min(100.0, raw_anomaly)), 2)
+
+        if orig_w < 128 or orig_h < 128 or max_patches <= 0:
+            return ela_score, []
+
+        # Sort 4x4 tiles by highest ELA residual and extract 50%-scale crops centered on top tiles
+        ranked_tiles = sorted(block_means, key=lambda x: x[0], reverse=True)
+        crop_w = max(128, int(orig_w * 0.55))
+        crop_h = max(128, int(orig_h * 0.55))
+        patches: List[Image.Image] = []
+        seen_boxes: set[tuple[int, int]] = set()
+
+        for _, r, c in ranked_tiles:
+            if len(patches) >= max_patches:
+                break
+            cx = int(((c + 0.5) / 4.0) * orig_w)
+            cy = int(((r + 0.5) / 4.0) * orig_h)
+            x0 = max(0, min(orig_w - crop_w, cx - crop_w // 2))
+            y0 = max(0, min(orig_h - crop_h, cy - crop_h // 2))
+            # Avoid duplicate overlapping crops
+            key = (x0 // 64, y0 // 64)
+            if key in seen_boxes:
+                continue
+            seen_boxes.add(key)
+            patches.append(rgb.crop((x0, y0, x0 + crop_w, y0 + crop_h)))
+
+        return ela_score, patches
 
     @staticmethod
     def _calibrate_prob(raw_prob_0_to_1: float) -> float:
@@ -237,24 +245,29 @@ class SmaugImageDetectorService:
 
         start_t = time.perf_counter()
 
+        # On CPU, inspect 1 global crop + top 2 ELA-suspicious regions (3 crops total in 1 batch -> ~4x faster)
+        # On GPU, inspect 1 global + 4 ELA-guided local regions
+        max_hot_patches = 2 if self._device == "cpu" else 4
         with Image.open(file_path) as img:
-            ela_anomaly = self._compute_ela_anomaly(img)
-            local_patches = self._extract_local_patches(img)
+            rgb_full = ImageOps.exif_transpose(img).convert("RGB")
+            ela_anomaly, local_patches = self._compute_ela_and_hot_patches(
+                rgb_full, max_patches=max_hot_patches
+            )
 
-        # 1. Global 3-crop SMAUG score (calibrated to never claim 0% or 100%)
-        global_raw = float(self._detector(str(file_path), crops=3))
+        # Single batched SMAUG call across [global_image, *hot_local_patches]
+        batch_images = [rgb_full] + local_patches
+        batch_scores = self._detector(batch_images, crops=1, batch_size=len(batch_images))
+        global_raw = float(batch_scores[0])
         global_ai_prob = self._calibrate_prob(global_raw)
 
-        # 2. Local overlapping patch scan (catches minor/localized edits)
-        peak_patch_ai_prob = global_ai_prob
-        mean_patch_ai_prob = global_ai_prob
-        patches_analyzed = 3  # from global crops=3
-        if local_patches:
-            patch_scores = self._detector(local_patches, crops=1, batch_size=8)
-            patch_probs = [self._calibrate_prob(float(s)) for s in patch_scores]
+        patches_analyzed = len(batch_images)
+        if len(batch_scores) > 1:
+            patch_probs = [self._calibrate_prob(float(s)) for s in batch_scores[1:]]
             peak_patch_ai_prob = max(patch_probs)
             mean_patch_ai_prob = round(float(np.mean(patch_probs)), 2)
-            patches_analyzed += len(local_patches)
+        else:
+            peak_patch_ai_prob = global_ai_prob
+            mean_patch_ai_prob = global_ai_prob
 
         elapsed_ms = (time.perf_counter() - start_t) * 1000.0
 
