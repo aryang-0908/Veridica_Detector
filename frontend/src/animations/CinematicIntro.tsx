@@ -1,6 +1,5 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { SkipForward } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
@@ -204,14 +203,6 @@ export function CinematicIntro({ onComplete }: CinematicIntroProps) {
     return () => window.clearInterval(interval);
   }, [onComplete, prefersReducedMotion]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onComplete();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onComplete]);
-
   return (
     <motion.div
       initial={{ opacity: 1 }}
@@ -227,15 +218,6 @@ export function CinematicIntro({ onComplete }: CinematicIntroProps) {
             VERIDICA: SYSTEM INITIALIZATION
           </span>
         </div>
-
-        <button
-          type="button"
-          onClick={onComplete}
-          className="inline-flex items-center gap-2 rounded-md border border-[#293A48] bg-[#131E29] px-3.5 py-1.5 text-xs font-medium text-[#F3F5F4] hover:border-[#36D6C3] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#36D6C3]"
-        >
-          <span>Skip intro</span>
-          <SkipForward className="h-3.5 w-3.5 text-[#36D6C3]" />
-        </button>
       </div>
 
       {/* Main 3D Stage */}

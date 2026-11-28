@@ -19,7 +19,6 @@ import {
   Loader2,
   Menu,
   Newspaper,
-  Play,
   Upload,
   X,
 } from "lucide-react";
@@ -129,14 +128,12 @@ function Sidebar({
   current,
   onNavigate,
   health,
-  onReplayIntro,
   mobileOpen,
   onCloseMobile,
 }: {
   current: WorkspacePage;
   onNavigate: (p: WorkspacePage) => void;
   health: HealthStatus | null;
-  onReplayIntro: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }) {
@@ -211,18 +208,6 @@ function Sidebar({
             {health?.smaug_model_id?.split("/").pop() || "Smaug-AI-Image-Detector"}
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            onCloseMobile();
-            onReplayIntro();
-          }}
-          className="flex w-full items-center justify-center gap-2 rounded-md border border-[#293A48] bg-[#1B2936] px-3 py-2 text-xs font-medium text-[#F3F5F4] hover:border-[#36D6C3] transition-colors"
-        >
-          <Play className="h-3.5 w-3.5 text-[#36D6C3]" />
-          <span>Replay 3D scan intro</span>
-        </button>
       </div>
     </div>
   );
@@ -1062,7 +1047,6 @@ export default function App() {
             current={page}
             onNavigate={setPage}
             health={health}
-            onReplayIntro={() => setShowIntro(true)}
             mobileOpen={mobileOpen}
             onCloseMobile={() => setMobileOpen(false)}
           />
