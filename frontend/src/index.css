@@ -1,19 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --bg-main: #0B1118;
-  --bg-secondary: #131E29;
-  --bg-card: #1B2936;
-  --border-subtle: #293A48;
-  --text-primary: #F3F5F4;
-  --text-secondary: #9BAAB5;
-  --accent-primary: #36D6C3;
-  --accent-secondary: #568BFF;
-  --status-success: #34C78A;
-  --status-error: #F16F76;
-  --status-warning: #F1B95B;
-  --status-info: #61B8F4;
-  --ai-highlight: #A78BFA;
+  --bg-main: #000000;
+  --bg-secondary: #0A0A0A;
+  --bg-card: #121212;
+  --border-subtle: #262626;
+  --text-primary: #FFFFFF;
+  --text-secondary: #A3A3A3;
+  --accent-blue: #3B82F6;
+  --accent-red: #EF4444;
+  --status-success: #22C55E;
+  --status-warning: #F59E0B;
 }
 
 @layer base {
@@ -31,7 +28,7 @@
 
 .surface-grid {
   background-image:
-    linear-gradient(to right, rgba(41, 58, 72, 0.28) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(41, 58, 72, 0.28) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
   background-size: 48px 48px;
 }

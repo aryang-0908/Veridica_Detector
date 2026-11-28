@@ -47,11 +47,11 @@ function ArchitecturalFaceMesh() {
 
   return (
     <group ref={groupRef}>
-      {/* Matte slate sculptural volume */}
+      {/* Matte black sculptural volume */}
       <mesh scale={[0.84, 1.12, 0.92]}>
         <sphereGeometry args={[1.0, 36, 36]} />
         <meshStandardMaterial
-          color="#131E29"
+          color="#0A0A0A"
           roughness={0.75}
           metalness={0.15}
         />
@@ -60,14 +60,14 @@ function ArchitecturalFaceMesh() {
       {/* Hairline structural lattice */}
       <mesh scale={[0.855, 1.135, 0.935]}>
         <icosahedronGeometry args={[1.02, 2]} />
-        <meshBasicMaterial color="#293A48" wireframe transparent opacity={0.65} />
+        <meshBasicMaterial color="#262626" wireframe transparent opacity={0.75} />
       </mesh>
 
       {/* Minimalist reference markers */}
       {landmarks.map((pos, idx) => (
         <mesh key={idx} position={pos}>
           <sphereGeometry args={[0.018, 10, 10]} />
-          <meshBasicMaterial color="#36D6C3" transparent opacity={0.85} />
+          <meshBasicMaterial color={idx % 3 === 0 ? "#EF4444" : "#3B82F6"} transparent opacity={0.9} />
         </mesh>
       ))}
 
@@ -75,10 +75,10 @@ function ArchitecturalFaceMesh() {
       <mesh ref={scanPlaneRef} rotation={[Math.PI / 2, 0, 0]}>
         <ringGeometry args={[1.08, 1.105, 64]} />
         <meshBasicMaterial
-          color="#36D6C3"
+          color="#3B82F6"
           side={THREE.DoubleSide}
           transparent
-          opacity={0.75}
+          opacity={0.85}
         />
       </mesh>
     </group>
@@ -107,25 +107,25 @@ function EditorialBroadsheetMesh() {
       {/* Matte paper plate */}
       <mesh>
         <boxGeometry args={[2.05, 2.5, 0.035]} />
-        <meshStandardMaterial color="#131E29" roughness={0.8} metalness={0.1} />
+        <meshStandardMaterial color="#0A0A0A" roughness={0.8} metalness={0.1} />
       </mesh>
 
       {/* 1px border frame */}
       <mesh position={[0, 0, 0.02]}>
         <planeGeometry args={[1.98, 2.43]} />
-        <meshBasicMaterial color="#293A48" wireframe />
+        <meshBasicMaterial color="#262626" wireframe />
       </mesh>
 
       {/* Masthead rule */}
       <mesh position={[0, 0.94, 0.025]}>
         <planeGeometry args={[1.7, 0.14]} />
-        <meshBasicMaterial color="#1B2936" />
+        <meshBasicMaterial color="#171717" />
       </mesh>
 
       {/* Headline bar */}
       <mesh position={[0, 0.66, 0.025]}>
         <planeGeometry args={[1.7, 0.1]} />
-        <meshBasicMaterial color="#9BAAB5" transparent opacity={0.45} />
+        <meshBasicMaterial color="#FFFFFF" transparent opacity={0.8} />
       </mesh>
 
       {/* Editorial columns */}
@@ -134,9 +134,9 @@ function EditorialBroadsheetMesh() {
           <mesh key={`${colIdx}-${rowIdx}`} position={[xPos, yPos, 0.025]}>
             <planeGeometry args={[0.45, 0.045]} />
             <meshBasicMaterial
-              color={colIdx === 1 && rowIdx === 2 ? "#36D6C3" : "#293A48"}
+              color={colIdx === 1 && rowIdx === 2 ? "#EF4444" : "#262626"}
               transparent
-              opacity={colIdx === 1 && rowIdx === 2 ? 0.7 : 0.9}
+              opacity={colIdx === 1 && rowIdx === 2 ? 0.85 : 0.9}
             />
           </mesh>
         ))
@@ -145,7 +145,7 @@ function EditorialBroadsheetMesh() {
       {/* Hairline optical reader */}
       <mesh ref={beamRef} position={[0, 0, 0.04]}>
         <planeGeometry args={[2.15, 0.018]} />
-        <meshBasicMaterial color="#36D6C3" transparent opacity={0.85} />
+        <meshBasicMaterial color="#3B82F6" transparent opacity={0.9} />
       </mesh>
     </group>
   );
@@ -206,14 +206,14 @@ export function CinematicIntro({ onComplete }: CinematicIntroProps) {
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.4, ease: EASE_OUT }}
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-[#0B1118] text-[#F3F5F4] surface-grid overflow-hidden"
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-[#000000] text-[#FFFFFF] surface-grid overflow-hidden"
     >
       {/* Minimal Header */}
-      <div className="relative z-10 flex items-center justify-between border-b border-[#293A48] bg-[#0B1118] px-6 py-4 sm:px-10">
-        <span className="font-editorial text-sm font-semibold tracking-wide text-[#F3F5F4]">
+      <div className="relative z-10 flex items-center justify-between border-b border-[#262626] bg-[#000000] px-6 py-4 sm:px-10">
+        <span className="font-editorial text-sm font-semibold tracking-wide text-[#FFFFFF]">
           VERIDICA
         </span>
-        <span className="font-mono text-[11px] text-[#9BAAB5]">
+        <span className="font-mono text-[11px] text-[#A3A3A3]">
           FORENSIC INITIALIZATION
         </span>
       </div>
@@ -230,18 +230,18 @@ export function CinematicIntro({ onComplete }: CinematicIntroProps) {
               transition={{ duration: 0.35, ease: EASE_OUT }}
               className="flex w-full max-w-lg flex-col items-center text-center"
             >
-              <div className="h-[280px] w-full sm:h-[320px] rounded border border-[#293A48] bg-[#131E29]">
+              <div className="h-[280px] w-full sm:h-[320px] rounded border border-[#262626] bg-[#0A0A0A]">
                 <Canvas camera={{ position: [0, 0, 3.6], fov: 42 }}>
                   <ambientLight intensity={0.9} />
-                  <directionalLight position={[2, 3, 4]} intensity={1.1} color="#F3F5F4" />
-                  <directionalLight position={[-3, -2, 2]} intensity={0.5} color="#568BFF" />
+                  <directionalLight position={[2, 3, 4]} intensity={1.1} color="#FFFFFF" />
+                  <directionalLight position={[-3, -2, 2]} intensity={0.6} color="#3B82F6" />
                   <ArchitecturalFaceMesh />
                 </Canvas>
               </div>
-              <p className="mt-5 text-sm font-medium text-[#F3F5F4]">
+              <p className="mt-5 text-sm font-medium text-[#FFFFFF]">
                 {phaseLabel}
               </p>
-              <p className="mt-1.5 text-xs text-[#9BAAB5]">
+              <p className="mt-1.5 text-xs text-[#A3A3A3]">
                 Simulated visual preview
               </p>
             </motion.div>
@@ -256,17 +256,17 @@ export function CinematicIntro({ onComplete }: CinematicIntroProps) {
               transition={{ duration: 0.35, ease: EASE_OUT }}
               className="flex w-full max-w-lg flex-col items-center text-center"
             >
-              <div className="h-[280px] w-full sm:h-[320px] rounded border border-[#293A48] bg-[#131E29]">
+              <div className="h-[280px] w-full sm:h-[320px] rounded border border-[#262626] bg-[#0A0A0A]">
                 <Canvas camera={{ position: [0, 0, 4.1], fov: 42 }}>
                   <ambientLight intensity={0.95} />
-                  <directionalLight position={[2, 2, 4]} intensity={1.0} color="#F3F5F4" />
+                  <directionalLight position={[2, 2, 4]} intensity={1.0} color="#FFFFFF" />
                   <EditorialBroadsheetMesh />
                 </Canvas>
               </div>
-              <p className="mt-5 text-sm font-medium text-[#F3F5F4]">
+              <p className="mt-5 text-sm font-medium text-[#FFFFFF]">
                 {phaseLabel}
               </p>
-              <p className="mt-1.5 text-xs text-[#9BAAB5]">
+              <p className="mt-1.5 text-xs text-[#A3A3A3]">
                 Simulated editorial preview
               </p>
             </motion.div>
@@ -281,17 +281,17 @@ export function CinematicIntro({ onComplete }: CinematicIntroProps) {
               transition={{ duration: 0.4, ease: EASE_OUT }}
               className="flex flex-col items-center text-center px-4"
             >
-              <div className="rounded border border-[#293A48] bg-[#131E29] px-12 py-10 sm:px-16 sm:py-12">
-                <h1 className="font-editorial text-5xl font-bold tracking-tight text-[#F3F5F4] sm:text-6xl">
+              <div className="rounded border border-[#262626] bg-[#0A0A0A] px-12 py-10 sm:px-16 sm:py-12">
+                <h1 className="font-editorial text-5xl font-bold tracking-tight text-[#FFFFFF] sm:text-6xl">
                   VERIDICA
                 </h1>
                 <motion.div
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 0.55, ease: EASE_OUT }}
-                  className="mx-auto mt-4 h-px w-24 origin-center bg-[#36D6C3]"
+                  className="mx-auto mt-4 h-px w-24 origin-center bg-[#3B82F6]"
                 />
-                <p className="mt-4 text-sm text-[#9BAAB5]">
+                <p className="mt-4 text-sm text-[#A3A3A3]">
                   See Beyond the Image. Verify Beyond the Headlines.
                 </p>
               </div>
@@ -302,15 +302,15 @@ export function CinematicIntro({ onComplete }: CinematicIntroProps) {
 
       {/* Bottom 0-100% Loading Bar */}
       <div className="relative z-10 mx-auto w-full max-w-lg px-6 pb-8">
-        <div className="mb-2 flex items-center justify-between text-xs text-[#9BAAB5]">
+        <div className="mb-2 flex items-center justify-between text-xs text-[#A3A3A3]">
           <span>{phaseLabel}</span>
-          <span className="font-mono tabular-nums font-medium text-[#36D6C3]">
+          <span className="font-mono tabular-nums font-medium text-[#3B82F6]">
             {Math.round(progress)}%
           </span>
         </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-sm border border-[#293A48] bg-[#131E29]">
+        <div className="h-1.5 w-full overflow-hidden rounded-sm border border-[#262626] bg-[#0A0A0A]">
           <div
-            className="h-full bg-[#36D6C3] transition-all duration-75"
+            className="h-full bg-[#3B82F6] transition-all duration-75"
             style={{ width: `${progress}%` }}
           />
         </div>
