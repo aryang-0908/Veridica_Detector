@@ -21,7 +21,6 @@ import {
   Loader2,
   Menu,
   Newspaper,
-  Search,
   ShieldAlert,
   Sparkles,
   Upload,
@@ -31,7 +30,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type MouseEvent,
   type ReactNode,
@@ -56,13 +54,6 @@ import type {
 type WorkspacePage = "overview" | "image" | "news" | "methodology";
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
-
-const CYCLING_PROMPTS = [
-  "Paste a viral headline or factual claim to cross-check...",
-  "Paste a breaking news article URL (https://...) to audit...",
-  "Ask whether a scientific announcement or quote is verified...",
-  "Launch visual AI image & 4x4 ELA manipulation inspection...",
-];
 
 const SAMPLE_CLAIMS: { label: string; claim: string }[] = [
   {
@@ -243,121 +234,6 @@ function PageTransition({ children }: { children: ReactNode }) {
     >
       {children}
     </motion.div>
-  );
-}
-
-/* ============================================================
- *  INTERACTIVE QUICK INQUIRY BAR (Continues Search.mp4 motif)
- * ============================================================ */
-
-function QuickInquiryBar({
-  onDispatchNews,
-  onOpenImage,
-  compact = false,
-}: {
-  onDispatchNews: (input: string) => void;
-  onOpenImage: () => void;
-  compact?: boolean;
-}) {
-  const [query, setQuery] = useState("");
-  const [promptIdx, setPromptIdx] = useState(0);
-  const [focused, setFocused] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        inputRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setPromptIdx((prev) => (prev + 1) % CYCLING_PROMPTS.length);
-    }, 3200);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = query.trim();
-    if (!trimmed) return;
-    onDispatchNews(trimmed);
-    setQuery("");
-  };
-
-  return (
-    <form
-      onSubmit={handleSubmit}
-      className={`group relative flex items-center gap-2 rounded-full border bg-[#0A0A0A] transition-all duration-200 ${
-        focused
-          ? "border-[#3B82F6] bg-[#0F0F0F]"
-          : "border-[#262626] hover:border-[#404040]"
-      } ${compact ? "px-3.5 py-1.5" : "px-4 py-2 sm:px-5 sm:py-2.5"}`}
-    >
-      <Search
-        className={`shrink-0 transition-colors ${
-          focused ? "text-[#3B82F6]" : "text-[#A3A3A3]"
-        } ${compact ? "h-3.5 w-3.5" : "h-4 w-4"}`}
-      />
-
-      <div className="relative flex-1 min-w-0">
-        <input
-          ref={inputRef}
-          type="text"
-          value={query}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Quick verify claim or article URL"
-          className={`w-full bg-transparent text-[#FFFFFF] focus:outline-none ${
-            compact ? "text-xs" : "text-sm"
-          }`}
-        />
-        {!query && (
-          <div className="pointer-events-none absolute inset-0 flex items-center overflow-hidden">
-            <AnimatePresence mode="wait">
-              <motion.span
-                key={promptIdx}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.25, ease: EASE_OUT }}
-                className={`truncate text-[#A3A3A3]/75 ${compact ? "text-xs" : "text-sm"}`}
-              >
-                {CYCLING_PROMPTS[promptIdx]}
-              </motion.span>
-            </AnimatePresence>
-          </div>
-        )}
-      </div>
-
-      {!compact && (
-        <button
-          type="button"
-          onClick={onOpenImage}
-          className="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#262626] bg-[#121212] px-3 py-1 text-xs font-medium text-[#FFFFFF] hover:border-[#3B82F6] transition-colors"
-        >
-          <ImageIcon className="h-3 w-3 text-[#3B82F6]" />
-          <span>Scan Image</span>
-        </button>
-      )}
-
-      <button
-        type="submit"
-        disabled={!query.trim()}
-        className={`inline-flex shrink-0 items-center gap-1 rounded-full bg-[#3B82F6] font-semibold text-[#FFFFFF] hover:bg-[#2563EB] disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${
-          compact ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs"
-        }`}
-      >
-        <span>Verify</span>
-        <ArrowRight className="h-3 w-3" />
-      </button>
-    </form>
   );
 }
 
@@ -591,31 +467,13 @@ function Sidebar({
 
 function OverviewPage({
   onNavigate,
-  onQuickVerify,
   health,
 }: {
   onNavigate: (p: WorkspacePage) => void;
-  onQuickVerify: (input: string) => void;
   health: HealthStatus | null;
 }) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-8 space-y-12">
-      {/* Unified Quick Verify Command Bar linking directly from Search.mp4 motif */}
-      <section className="space-y-2.5">
-        <QuickInquiryBar
-          onDispatchNews={onQuickVerify}
-          onOpenImage={() => onNavigate("image")}
-        />
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#A3A3A3]">
-          <span>
-            Enter any news claim or article URL above to launch immediate source verification.
-          </span>
-          <span className="font-mono text-[#A3A3A3]/80">
-            Supports images (Ctrl+V in Detection) & URLs
-          </span>
-        </div>
-      </section>
-
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-8 space-y-14">
       {/* Split Editorial Hero with 3D Interactive Specimen */}
       <section className="grid gap-10 lg:grid-cols-12 lg:items-center border-b border-[#262626] pb-12">
         <div className="lg:col-span-6">
@@ -1197,13 +1055,7 @@ function verdictBadgeStyle(verdict: NewsVerifyResult["verdict"]): string {
 
 type StanceFilter = "all" | SourceCredibilityItem["stance"];
 
-function NewsVerificationWorkspace({
-  queuedQuery,
-  onConsumeQueuedQuery,
-}: {
-  queuedQuery: string | null;
-  onConsumeQueuedQuery: () => void;
-}) {
+function NewsVerificationWorkspace() {
   const [claim, setClaim] = useState("");
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -1237,22 +1089,6 @@ function NewsVerificationWorkspace({
     },
     [claim, url]
   );
-
-  // Auto-dispatch if user submitted via QuickInquiryBar on Overview/Header
-  useEffect(() => {
-    if (!queuedQuery) return;
-    const isUrl = /^https?:\/\//i.test(queuedQuery.trim());
-    if (isUrl) {
-      setUrl(queuedQuery.trim());
-      setClaim("");
-      runVerification("", queuedQuery.trim());
-    } else {
-      setClaim(queuedQuery.trim());
-      setUrl("");
-      runVerification(queuedQuery.trim(), "");
-    }
-    onConsumeQueuedQuery();
-  }, [queuedQuery, onConsumeQueuedQuery, runVerification]);
 
   const handleExportPdf = async () => {
     if (!result || downloading) return;
@@ -1694,7 +1530,6 @@ export default function App() {
   const [page, setPage] = useState<WorkspacePage>("overview");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [health, setHealth] = useState<HealthStatus | null>(null);
-  const [queuedNewsQuery, setQueuedNewsQuery] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -1713,11 +1548,6 @@ export default function App() {
       mounted = false;
       window.clearInterval(timer);
     };
-  }, []);
-
-  const handleQuickVerify = useCallback((input: string) => {
-    setQueuedNewsQuery(input);
-    setPage("news");
   }, []);
 
   return (
@@ -1759,16 +1589,6 @@ export default function App() {
                 </span>
               </div>
 
-              {page !== "overview" && (
-                <div className="hidden md:block w-full max-w-md">
-                  <QuickInquiryBar
-                    compact
-                    onDispatchNews={handleQuickVerify}
-                    onOpenImage={() => setPage("image")}
-                  />
-                </div>
-              )}
-
               <div className="flex items-center gap-2 text-xs">
                 <span
                   className={`h-2 w-2 rounded-full ${
@@ -1785,19 +1605,10 @@ export default function App() {
               <AnimatePresence mode="wait">
                 <PageTransition key={page}>
                   {page === "overview" && (
-                    <OverviewPage
-                      onNavigate={setPage}
-                      onQuickVerify={handleQuickVerify}
-                      health={health}
-                    />
+                    <OverviewPage onNavigate={setPage} health={health} />
                   )}
                   {page === "image" && <ImageDetectionWorkspace />}
-                  {page === "news" && (
-                    <NewsVerificationWorkspace
-                      queuedQuery={queuedNewsQuery}
-                      onConsumeQueuedQuery={() => setQueuedNewsQuery(null)}
-                    />
-                  )}
+                  {page === "news" && <NewsVerificationWorkspace />}
                   {page === "methodology" && <MethodologyWorkspace />}
                 </PageTransition>
               </AnimatePresence>
