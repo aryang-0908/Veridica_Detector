@@ -25,10 +25,3 @@
 .font-editorial {
   font-family: "IBM Plex Serif", Georgia, serif;
 }
-
-.surface-grid {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 48px 48px;
-}

@@ -1117,7 +1117,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#000000] text-[#FFFFFF] surface-grid">
+    <div className="min-h-screen bg-[#000000] text-[#FFFFFF]">
       <AnimatePresence>
         {showIntro && <CinematicIntro onComplete={() => setShowIntro(false)} />}
       </AnimatePresence>

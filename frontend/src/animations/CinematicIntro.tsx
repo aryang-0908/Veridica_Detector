@@ -206,7 +206,7 @@ export function CinematicIntro({ onComplete }: CinematicIntroProps) {
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.4, ease: EASE_OUT }}
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-[#000000] text-[#FFFFFF] surface-grid overflow-hidden"
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-[#000000] text-[#FFFFFF] overflow-hidden"
     >
       {/* Minimal Header */}
       <div className="relative z-10 flex items-center justify-between border-b border-[#262626] bg-[#000000] px-6 py-4 sm:px-10">
