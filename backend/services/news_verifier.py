@@ -1,10 +1,14 @@
 """Evidence-based news claim verification engine with live web search and LLM synthesis."""
 
+import asyncio
 import json
 import logging
+import os
 import re
+import sys
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import List, Optional
 
 from config import get_settings
@@ -57,7 +61,10 @@ def _synthesize_with_gemini(
     from google.genai import types
 
     settings = get_settings()
-    client = genai.Client(api_key=settings.gemini_api_key)
+    client = genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options=types.HttpOptions(timeout=25000),
+    )
 
     sources_context = [
         {
@@ -113,15 +120,33 @@ Return a JSON object with these exact keys:
 - "final_conclusion": string
 """
 
-    response = client.models.generate_content(
-        model=settings.gemini_model,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.1,
-        ),
-    )
-    return json.loads(response.text)
+    candidate_models = []
+    for m in [settings.gemini_model, "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash"]:
+        if m and m not in candidate_models:
+            candidate_models.append(m)
+
+    last_exc: Optional[Exception] = None
+    for model_name in candidate_models:
+        try:
+            cfg_kwargs: dict = {
+                "response_mime_type": "application/json",
+                "temperature": 0.1,
+            }
+            if "lite" not in model_name.lower():
+                cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(**cfg_kwargs),
+            )
+            return json.loads(response.text)
+        except Exception as exc:
+            last_exc = exc
+            logger.warning("Gemini model '%s' failed (%s); trying next candidate.", model_name, exc)
+
+    assert last_exc is not None
+    raise last_exc
 
 
 def _synthesize_with_openai(
@@ -263,21 +288,131 @@ async def verify_news_claim_service(
     if not effective_claim:
         raise ValueError("Please provide a news claim or a valid accessible article URL.")
 
+    verified_at = datetime.now(timezone.utc).isoformat()
+
+    # Prefer the uploaded VERIDICA News Engine (Crawl4AI + Tavily + Gemini) when explicitly enabled
+    # (On Windows with Application Control / DNS restrictions, built-in Tavily+Gemini runs in ~12s without timeouts)
+    news_engine_dir = Path(__file__).resolve().parent.parent / "news_engine"
+    use_crawl4ai = os.getenv("USE_CRAWL4AI_PIPELINE", "false").lower() == "true"
+    if use_crawl4ai and settings.tavily_api_key and settings.gemini_api_key and news_engine_dir.exists():
+        try:
+            os.environ["TAVILY_API_KEY"] = settings.tavily_api_key
+            os.environ["GEMINI_API_KEY"] = settings.gemini_api_key
+            os.environ["GEMINI_MODEL"] = settings.gemini_model
+            if str(news_engine_dir) not in sys.path:
+                sys.path.insert(0, str(news_engine_dir))
+            from verification_pipeline import collect_evidence  # type: ignore
+
+            ne_out = await collect_evidence(effective_claim)
+            ver = ne_out.get("verification", {})
+            analysis_meta = ne_out.get("analysis", {})
+            raw_sources = ne_out.get("sources", [])
+
+            verdict_map: dict[str, NewsVerdict] = {
+                "VERIFIED": "VERIFIED",
+                "PARTIALLY SUPPORTED": "PARTIALLY TRUE",
+                "CONTRADICTED": "FALSE",
+                "CONFLICTING EVIDENCE": "MISLEADING",
+                "UNVERIFIED": "UNVERIFIED",
+            }
+            mapped_verdict: NewsVerdict = verdict_map.get(
+                str(ver.get("verdict", "UNVERIFIED")).upper(), "UNVERIFIED"
+            )
+
+            supp_urls = {
+                s.get("source_url", "") for s in ver.get("supporting_evidence", []) if isinstance(s, dict)
+            }
+            contra_urls = {
+                s.get("source_url", "") for s in ver.get("contradicting_evidence", []) if isinstance(s, dict)
+            }
+
+            sources_mapped: List[SourceCredibilityItem] = []
+            for src in raw_sources:
+                s_url = src.get("url", "")
+                if not s_url:
+                    continue
+                stance: str = "contextualizes"
+                if s_url in supp_urls:
+                    stance = "supports"
+                elif s_url in contra_urls:
+                    stance = "contradicts"
+                sources_mapped.append(
+                    SourceCredibilityItem(
+                        source_name=src.get("domain") or src.get("source_type") or "Web Source",
+                        article_title=src.get("title") or s_url,
+                        publication_date=src.get("published_date"),
+                        url=s_url,
+                        domain=src.get("domain") or "",
+                        credibility_tier=f"{src.get('credibility_label', 'Source')} ({src.get('credibility_score', 0)}/100)",
+                        relevance=f"Relevance score: {src.get('relevance_score', 0)}/100",
+                        stance=stance,  # type: ignore
+                        excerpt=str(src.get("content") or "")[:360] or "Extracted source content.",
+                    )
+                )
+
+            supp_list = [
+                f"{item.get('source_title', 'Source')}: {item.get('finding', '')}"
+                for item in ver.get("supporting_evidence", [])
+                if isinstance(item, dict)
+            ]
+            contra_list = [
+                f"{item.get('source_title', 'Source')}: {item.get('finding', '')}"
+                for item in ver.get("contradicting_evidence", [])
+                if isinstance(item, dict)
+            ]
+            limitations_list = [str(x) for x in ver.get("limitations", [])]
+
+            detailed_ne = DetailedClaimAnalysis(
+                what_claim_says=str(ver.get("original_claim") or effective_claim),
+                what_evidence_establishes=str(ver.get("summary") or ""),
+                correct_parts=supp_list[:6],
+                incorrect_parts=contra_list[:6],
+                missing_context=limitations_list[:6],
+                sub_claims=[str(x) for x in analysis_meta.get("sub_claims", [effective_claim])][:8]
+                if isinstance(analysis_meta, dict)
+                else [effective_claim],
+            )
+
+            if not sources_mapped and mapped_verdict == "UNVERIFIED":
+                raise RuntimeError("news_engine extracted 0 sources; falling back to built-in Tavily+Gemini verifier.")
+
+            return NewsVerifyResponse(
+                verification_id=str(uuid.uuid4()),
+                submitted_claim=effective_claim,
+                submitted_url=url,
+                extracted_article_title=extracted_article.title if extracted_article else None,
+                verdict=mapped_verdict,
+                claim_summary=str(ver.get("summary") or effective_claim),
+                detailed_analysis=detailed_ne,
+                supporting_evidence=supp_list[:10],
+                contradictory_evidence=contra_list[:10],
+                sources=sources_mapped,
+                final_conclusion=f"{ver.get('summary', '')} (Pipeline confidence: {ver.get('confidence', 0)}%)",
+                verified_at=verified_at,
+                engine_version=f"VERIDICA-NewsEngine ({settings.gemini_model} + Tavily + Crawl4AI)",
+                limitations_notice=LIMITATIONS_NOTICE,
+            )
+        except Exception as exc:
+            logger.warning("Uploaded news_engine pipeline failed (%s); falling back to built-in verifier.", exc)
+
     queries = _build_search_queries(effective_claim, extracted_article)
     hits = await search_credible_sources(queries, max_per_query=5)
-    verified_at = datetime.now(timezone.utc).isoformat()
 
     engine_version = "Veridica-Evidence-v1.0"
     if settings.gemini_api_key:
         try:
-            synthesis = _synthesize_with_gemini(effective_claim, extracted_article, hits, verified_at)
+            synthesis = await asyncio.to_thread(
+                _synthesize_with_gemini, effective_claim, extracted_article, hits, verified_at
+            )
             engine_version = f"Veridica-Evidence-v1.0 ({settings.gemini_model})"
         except Exception as exc:
             logger.exception("Gemini synthesis failed; falling back to deterministic synthesis: %s", exc)
             synthesis = _deterministic_synthesis(effective_claim, extracted_article, hits)
     elif settings.openai_api_key:
         try:
-            synthesis = _synthesize_with_openai(effective_claim, extracted_article, hits, verified_at)
+            synthesis = await asyncio.to_thread(
+                _synthesize_with_openai, effective_claim, extracted_article, hits, verified_at
+            )
             engine_version = f"Veridica-Evidence-v1.0 ({settings.openai_model})"
         except Exception as exc:
             logger.exception("OpenAI synthesis failed; falling back to deterministic synthesis: %s", exc)

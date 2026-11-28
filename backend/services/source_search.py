@@ -96,7 +96,7 @@ async def _search_tavily(query: str, max_results: int) -> List[SearchHit]:
             json={
                 "api_key": settings.tavily_api_key,
                 "query": query,
-                "search_depth": "advanced",
+                "search_depth": "basic",
                 "max_results": max_results,
             },
         )
