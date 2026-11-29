@@ -72,3 +72,27 @@ npm run dev
 ```
 
 Open `http://localhost:5173` in your browser.
+
+---
+
+## 5. Benchmark Evaluation (60 Labelled Items)
+
+Reproducible evaluation run via [`backend/eval/run_eval.py`](backend/eval/run_eval.py) with raw per-item outputs saved in [`backend/eval/eval_results.json`](backend/eval/eval_results.json):
+
+- **Image Dataset:** `30` unseen test-split images (`15` AI-generated, `15` Real) from `eddyfox8812/ai-vs-real-2k-images` (`test` split)
+- **Claims Dataset:** `30` labelled factual claims (`15` True, `15` False) in [`backend/eval/claims_dataset.json`](backend/eval/claims_dataset.json) evaluated against live Tavily web search + Gemini synthesis
+
+| Benchmark Split | Items | Correct | Accuracy | Precision (Pos) | Recall (Pos) | FP / FN | Median Latency |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Image Forensics** (`Smaug + 4x4 ELA`) | 30 | 28 | **93.3%** | 88.2% | 100.0% | 2 / 0 | 27,001 ms (CPU) |
+| **News Claim Verification** (`Tavily + Gemini`) | 30 | 30 | **100.0%** | 100.0% | 100.0% | 0 / 0 | 6,135 ms |
+| **Combined Total** | **60** | **58** | **96.7%** | — | — | **2 / 0** | — |
+
+### Honest Failure Modes & Limitations Observed
+- **Real-Image False Positives (`2 / 15`):** Two real photographs (`IMG_REAL_04` at `91.4%` AI probability and `IMG_REAL_06` at `59.6%` global / `98.4%` local patch confidence) were misclassified as `LIKELY AI-GENERATED`, pulling AI precision down to **88.2%**. Heavy post-processing, recompression, or unusual textures in real photos can trigger local patch false positives.
+- **CPU Inference Latency (`27.0 s` median):** Running multi-crop Smaug inference (`439M` parameters + overlapping local patches) on CPU took `6.2 s – 42.4 s` per image (`27.0 s` median). GPU inference or INT8/ONNX quantization is needed for sub-second image turnaround at scale.
+- **Controlled Claim Scope (`30 / 30`):** The 30-claim eval tests unambiguous `TRUE` and `FALSE` factual claims (`5–9` live sources retrieved per claim). Subtle real-world clickbait, half-truths, or breaking-news rumors with conflicting early reporting are harder and expected to yield lower accuracy and more `PARTIALLY TRUE` / `INSUFFICIENT EVIDENCE` outcomes.
+
+```bash
+python backend/eval/run_eval.py
+```
