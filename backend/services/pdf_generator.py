@@ -160,6 +160,12 @@ def generate_image_report_pdf(payload: ImageReportRequest) -> bytes:
         except Exception:
             pass
 
+    short_model_name = (
+        payload.model_name.split("/")[-1].strip()
+        if payload.model_name
+        else "Smaug-AI-Image-Detector"
+    )
+
     meta_rows = [
         ["Analysis ID", payload.analysis_id or "N/A"],
         ["Filename", payload.filename],
@@ -183,7 +189,7 @@ def generate_image_report_pdf(payload: ImageReportRequest) -> bytes:
             if payload.real_image_probability is not None
             else "N/A",
         ],
-        ["Model Name & Version", f"{payload.model_name} ({payload.model_version})"],
+        ["Model Name", short_model_name],
         ["Analysis Timestamp", payload.analyzed_at],
     ]
     meta_table = Table(meta_rows, colWidths=[55 * mm, 120 * mm])
